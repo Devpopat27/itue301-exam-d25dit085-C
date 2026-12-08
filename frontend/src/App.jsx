@@ -15,13 +15,13 @@ export default function App() {
       <NavBar />
       <Routes>
         <Route path="/" element={<LoginPage />} />
-        <Route path="/book" element={<ProtectedRoute><BookAppointmentPage /></ProtectedRoute>} />
-        <Route path="/my-appointments" element={<ProtectedRoute><MyAppointmentsPage /></ProtectedRoute>} />
+        <Route path="/book" element={<ProtectedRoute role="patient"><BookAppointmentPage /></ProtectedRoute>} />
+        <Route path="/my-appointments" element={<ProtectedRoute role="patient"><MyAppointmentsPage /></ProtectedRoute>} />
         <Route
           path="/doctor"
           element={
             <ProtectedRoute role="doctor">
-              <Suspense fallback={<p className="page">Loading doctor tools…</p>}>
+              <Suspense fallback={<div className="page loading-box"><div className="spinner" />Loading doctor tools…</div>}>
                 <DoctorPanel />
               </Suspense>
             </ProtectedRoute>

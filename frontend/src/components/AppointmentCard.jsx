@@ -1,12 +1,14 @@
+import { initials } from '../utils';
+
 // Presentational component: only shows data from props, no API calls here
 
-// Colour-map object: status -> badge colour
+// Colour-map object: status -> badge colours
 const STATUS_COLORS = {
-  booked: '#2563eb', // blue
-  'checked-in': '#0d9488', // teal
-  'in-consultation': '#ea580c', // orange
-  completed: '#16a34a', // green
-  cancelled: '#6b7280', // grey
+  booked: { color: '#2563eb', bg: '#dbeafe' }, // blue
+  'checked-in': { color: '#0d9488', bg: '#ccfbf1' }, // teal
+  'in-consultation': { color: '#ea580c', bg: '#ffedd5' }, // orange
+  completed: { color: '#16a34a', bg: '#dcfce7' }, // green
+  cancelled: { color: '#6b7280', bg: '#f3f4f6' }, // grey
 };
 
 // "2026-12-20T00:00:00.000Z" -> "20/12/2026"
@@ -17,28 +19,55 @@ function formatDate(value) {
   return `${dd}/${mm}/${d.getUTCFullYear()}`;
 }
 
-export default function AppointmentCard({ appointmentNo, doctorName, date, timeSlot, visitType, status, fee, onCancel }) {
+export default function AppointmentCard({ appointmentNo, doctorName, specialization, date, timeSlot, visitType, status, fee, onCancel }) {
+  const colors = STATUS_COLORS[status];
+
   return (
-    <div className="card">
-      <div className="card-header">
-        <strong>{appointmentNo}</strong>
-        <span className="badge" style={{ backgroundColor: STATUS_COLORS[status] }}>
+    <div className="card-box appt-card" style={{ '--status': colors.color }}>
+      <div className="appt-top">
+        <span className="appt-no">#{appointmentNo}</span>
+        <span className="badge" style={{ color: colors.color, backgroundColor: colors.bg }}>
+          <span className="badge-dot" />
           {status}
         </span>
       </div>
-      <p>Doctor: {doctorName}</p>
-      <p>
-        Date: {formatDate(date)} | Slot: {timeSlot}
-      </p>
-      <p>
-        Visit: {visitType} {visitType === 'video' && <span className="video-tag">VIDEO</span>}
-      </p>
-      <p>Fee: ₹{fee}</p>
-      {status === 'booked' && (
-        <button className="cancel-btn" onClick={() => onCancel(appointmentNo)}>
-          Cancel
-        </button>
-      )}
+
+      <div className="appt-doctor">
+        <div className="avatar">{initials(doctorName)}</div>
+        <div>
+          <div className="appt-doc-name">{doctorName}</div>
+          <div className="doc-spec">{specialization || "Consulting doctor"}</div>
+        </div>
+      </div>
+
+      <div className="appt-info">
+        <div>
+          <div className="info-label">Date</div>
+          <div className="info-value">📅 {formatDate(date)}</div>
+        </div>
+        <div>
+          <div className="info-label">Time slot</div>
+          <div className="info-value">🕘 {timeSlot}</div>
+        </div>
+        <div>
+          <div className="info-label">Visit type</div>
+          <div className="info-value">
+            {visitType === 'video' ? '💻' : '🏥'} {visitType}
+            {visitType === 'video' && <span className="video-tag">VIDEO</span>}
+          </div>
+        </div>
+      </div>
+
+      <div className="appt-bottom">
+        <div className="appt-fee">
+          <small>Fee</small>₹{fee}
+        </div>
+        {status === 'booked' && (
+          <button className="btn btn-danger-soft" onClick={() => onCancel(appointmentNo)}>
+            Cancel
+          </button>
+        )}
+      </div>
     </div>
   );
 }

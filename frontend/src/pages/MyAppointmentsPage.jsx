@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AppointmentCard from '../components/AppointmentCard';
 import { API_URL } from '../api';
 
 export default function MyAppointmentsPage() {
-  const { token, logout } = useAuth();
+  const { token, user, logout } = useAuth();
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +40,7 @@ export default function MyAppointmentsPage() {
   // Cancel: PATCH, then replace ONLY that item in state (no re-fetch)
   const handleCancel = async (appointmentNo) => {
     const appt = appointments.find((a) => a.appointmentNo === appointmentNo);
+    if (!window.confirm(`Cancel appointment ${appointmentNo}?`)) return;
     try {
       const res = await fetch(`${API_URL}/appointments/${appt._id}/cancel`, {
         method: 'PATCH',
@@ -58,47 +59,100 @@ export default function MyAppointmentsPage() {
     (a) => (statusFilter === 'All' || a.status === statusFilter) && (visitFilter === 'All' || a.visitType === visitFilter)
   );
 
-  if (loading) return <p className="page">Loading appointments...</p>;
-  if (error) return <p className="page error">{error}</p>;
+  // Derived stats for the summary tiles
+  const count = (s) => appointments.filter((a) => a.status === s).length;
+  const active = appointments.filter((a) => ['booked', 'checked-in', 'in-consultation'].includes(a.status)).length;
+
+  if (loading) {
+    return (
+      <div className="page loading-box">
+        <div className="spinner" />
+        Loading your appointments…
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="page">
+        <div className="alert alert-error">⚠️ {error}</div>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
-      <h2>My Appointments</h2>
-      <div className="filters">
-        <label>
-          Status:{' '}
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">My appointments</h1>
+          <p className="page-subtitle">Hello {user?.name}, here is everything you have booked with MediSlot.</p>
+        </div>
+        <Link to="/book" className="btn btn-primary" style={{ textDecoration: 'none' }}>+ New appointment</Link>
+      </div>
+
+      <div className="stats">
+        <div className="card-box stat">
+          <div className="stat-icon" style={{ background: '#e0f2fe' }}>📋</div>
+          <div><div className="stat-value">{appointments.length}</div><div className="stat-label">Total</div></div>
+        </div>
+        <div className="card-box stat">
+          <div className="stat-icon" style={{ background: '#dbeafe' }}>⏳</div>
+          <div><div className="stat-value">{active}</div><div className="stat-label">Upcoming / active</div></div>
+        </div>
+        <div className="card-box stat">
+          <div className="stat-icon" style={{ background: '#dcfce7' }}>✅</div>
+          <div><div className="stat-value">{count('completed')}</div><div className="stat-label">Completed</div></div>
+        </div>
+        <div className="card-box stat">
+          <div className="stat-icon" style={{ background: '#f3f4f6' }}>✖️</div>
+          <div><div className="stat-value">{count('cancelled')}</div><div className="stat-label">Cancelled</div></div>
+        </div>
+      </div>
+
+      <div className="card-box filter-bar">
+        <div className="field">
+          <label htmlFor="status">Status</label>
+          <select id="status" className="input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             {['All', 'booked', 'checked-in', 'in-consultation', 'completed', 'cancelled'].map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
-        </label>
-        <label>
-          Visit type:{' '}
-          <select value={visitFilter} onChange={(e) => setVisitFilter(e.target.value)}>
+        </div>
+        <div className="field">
+          <label htmlFor="visit">Visit type</label>
+          <select id="visit" className="input" value={visitFilter} onChange={(e) => setVisitFilter(e.target.value)}>
             {['All', 'in-person', 'video'].map((v) => (
               <option key={v}>{v}</option>
             ))}
           </select>
-        </label>
+        </div>
+        <span className="result-count">
+          Showing {filtered.length} of {appointments.length}
+        </span>
       </div>
 
-      {filtered.length === 0 && <p>No appointments found.</p>}
-      <div className="card-grid">
-        {filtered.map((a) => (
-          <AppointmentCard
-            key={a._id}
-            appointmentNo={a.appointmentNo}
-            doctorName={a.doctorId?.name}
-            date={a.date}
-            timeSlot={a.timeSlot}
-            visitType={a.visitType}
-            status={a.status}
-            fee={a.fee}
-            onCancel={handleCancel}
-          />
-        ))}
-      </div>
+      {filtered.length === 0 ? (
+        <div className="card-box empty">
+          <div className="empty-icon">🗓️</div>
+          No appointments match these filters.
+        </div>
+      ) : (
+        <div className="card-grid">
+          {filtered.map((a) => (
+            <AppointmentCard
+              key={a._id}
+              appointmentNo={a.appointmentNo}
+              doctorName={a.doctorId?.name}
+              specialization={a.doctorId?.specialization}
+              date={a.date}
+              timeSlot={a.timeSlot}
+              visitType={a.visitType}
+              status={a.status}
+              fee={a.fee}
+              onCancel={handleCancel}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

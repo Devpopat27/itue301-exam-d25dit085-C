@@ -57,36 +57,33 @@ It is not Level 3 because responses do not contain hypermedia links (HATEOAS) to
 ## 5. Task 2: Bundle size (lazy loading DoctorPanel)
 | Build | Main JS bundle (`index-*.js`) | DoctorPanel chunk |
 |---|---|---|
-| Before (normal `import`) | 266.73 kB (gzip 84.62 kB) | – (inside main bundle) |
-| After (`React.lazy` + `Suspense`) | 268.22 kB (gzip 85.24 kB) | `DoctorPanel-*.js` 0.50 kB (gzip 0.29 kB) |
+| Before (normal `import`) | 276.16 kB (gzip 86.57 kB) | – (inside main bundle) |
+| After (`React.lazy` + `Suspense`) | 276.78 kB (gzip 86.99 kB) | `DoctorPanel-*.js` 1.26 kB (gzip 0.62 kB) |
 
-**Analysis:** DoctorPanel is now a separate chunk that downloads only when a doctor opens `/doctor` (see the Network tab screenshot). In this app the main bundle is about 1.5 kB *larger*, because DoctorPanel itself is tiny (0.5 kB) and `React.lazy` adds a small dynamic-import helper to the main bundle. Lazy loading pays off for larger, role-specific pages: patients would never download the doctor tools.
+**Analysis:** DoctorPanel is now a separate chunk that downloads only when a doctor opens `/doctor` (see the Network tab screenshot). In this app the main bundle is about 0.6 kB *larger*, because DoctorPanel itself is tiny (1.26 kB) and `React.lazy` adds a small dynamic-import helper to the main bundle. Lazy loading pays off for larger, role-specific pages: patients would never download the doctor tools.
 
 ## 6. Task 5: Cache timing (`GET /api/v1/doctors`)
-| Request | X-Cache | Response time |
+Measured in Postman (local MongoDB, 3 doctors):
+
+| Round | MISS (from MongoDB) | HIT (from node-cache) |
 |---|---|---|
-| 1 | MISS | 2.9 ms |
-| 2 | MISS | 3.3 ms |
-| 3 | MISS | 26.0 ms |
-| **Average MISS** | | **10.7 ms** |
-| 1 | HIT | 1.3 ms |
-| 2 | HIT | 1.4 ms |
-| 3 | HIT | 1.6 ms |
-| **Average HIT** | | **1.4 ms** |
+| 1 | 8 ms | 3 ms |
+| 2 | 5 ms | 4 ms |
+| 3 | 4 ms | 3 ms |
+| **Average** | **5.67 ms** | **3.33 ms** |
 
-*(MISS forced by `PATCH /doctors/:id`, which deletes the `doctors:all` cache key.)*
+*(Each MISS was forced by `PATCH /doctors/:id`, which deletes the `doctors:all` cache key.)*
 
-**Interpretation:** A HIT is served from memory without a MongoDB query, so it is about 7× faster on average and much more consistent than a MISS.
+**Interpretation:** A cache HIT skips the MongoDB query and was about 41% faster on average (3.33 ms vs 5.67 ms). The gap is small here because the database is local and holds only 3 doctors; with a remote database, more data and many concurrent users, the saving per request and the reduced database load would be much larger.
 
 ## 7. Task 5: Event-driven reminder
-`events/appointmentEvents.js` exports one shared `EventEmitter` instance. After an appointment is saved, `POST /appointments` emits `appointment-booked` and immediately returns **201**. `listeners/reminderListener.js` simulates a 2-second SMS. Sample console output:
+`events/appointmentEvents.js` exports one shared `EventEmitter` instance. After an appointment is saved, `POST /appointments` emits `appointment-booked` and immediately returns **201**. `listeners/reminderListener.js` simulates a 2-second SMS. Real console output (screenshot 12 in the report):
 ```
-[REMINDER] start 2026-12-08T07:55:38.815Z -> MS1796716538806403
-[POST] [/api/v1/appointments] [201] [17 ms]
-...
-[REMINDER] done 2026-12-08T07:55:40.821Z -> SMS sent for MS1796716538806403 with Dr. Asha Mehta on 2026-12-22 at 09:00
+[REMINDER] start 2026-12-08T08:36:15.887Z -> MS1796718975879501
+[POST] [/api/v1/appointments] [201] [11 ms]
+[REMINDER] done 2026-12-08T08:36:17.895Z -> SMS sent for MS1796718975879501 with Dr. Rohan Shah on 2026-12-11 at 11:00
 ```
-The POST is logged (17 ms) **before** `[REMINDER] done` (2 s later), which proves the response does not wait for the reminder.
+The POST is logged (11 ms) **before** `[REMINDER] done` (2 s later), which proves the response does not wait for the reminder.
 
 ## 8. Scaling analysis (3 instances behind a load balancer)
 1. **node-cache** is in-process memory: each instance has its own copy, so a `PATCH /doctors` on instance A clears only A's cache, and B and C keep serving stale doctors for up to 60 s. **Replace it with Redis**, a shared cache that every instance reads and invalidates.
